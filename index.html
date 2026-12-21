@@ -309,6 +309,15 @@
                 </div>
                 <div class="journal-entries">
                     <h3>Entrées du journal</h3>
+                    <p class="journal-filters-explanation">
+                        Chaque entrée est étiquetée (Histoire, Jet de dés, Oracle).
+                        Cliquez sur un type ci-dessous pour le masquer ou le réafficher.
+                    </p>
+                    <div class="journal-filters" id="journal-filters">
+                        <button class="filter-btn active" data-action="toggle-filter" data-type="histoire">Histoire</button>
+                        <button class="filter-btn active" data-action="toggle-filter" data-type="jet">Jets de dés</button>
+                        <button class="filter-btn active" data-action="toggle-filter" data-type="oracle">Oracle</button>
+                    </div>
                     <div id="entries-list">
                         <!-- Les entrées seront ajoutées ici -->
                     </div>
