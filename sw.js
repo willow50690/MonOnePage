@@ -10,9 +10,9 @@
  */
 
 // Nom du cache : PRÉCISER la version quand les fichiers du site changent
-// (ex. 'mononepage-v3'), pour que les tablettes rechargent le nouveau contenu
+// (ex. 'mononepage-v4'), pour que les tablettes rechargent le nouveau contenu
 // au lieu de garder l'ancien.
-const CACHE_NAME = 'mononepage-v3';
+const CACHE_NAME = 'mononepage-v4';
 
 // Fichiers à mettre en cache dès la première visite
 const ASSETS = [

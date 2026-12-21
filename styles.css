@@ -1225,3 +1225,70 @@ footer {
 .hidden {
     display: none !important;
 }
+
+/* ============================================
+   Journal : filtres par type et étiquettes
+   ============================================ */
+
+.journal-filters-explanation {
+    font-size: 0.85em;
+    color: #7a715a;
+    margin-bottom: 10px;
+}
+
+.journal-filters {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 15px;
+    flex-wrap: wrap;
+}
+
+/* Un filtre actif = le type est affiché */
+.filter-btn {
+    padding: 6px 14px;
+    border-radius: 999px;
+    border: 1px solid #d4c9a8;
+    background-color: #eee7d6;
+    color: #8a8168;
+    cursor: pointer;
+    font-size: 0.9em;
+}
+
+.filter-btn.active {
+    background-color: #fdf6e3;
+    border-color: #a89a72;
+    color: #4a3f2a;
+    font-weight: bold;
+}
+
+/* Étiquette de type sur chaque entrée */
+.entry-badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 0.75em;
+    font-weight: bold;
+    margin-bottom: 6px;
+    color: #fff;
+}
+
+.entry-badge-histoire {
+    background-color: #27ae60;
+}
+
+.entry-badge-jet {
+    background-color: #2980b9;
+}
+
+.entry-badge-oracle {
+    background-color: #8e44ad;
+}
+
+/* Petite marge entre l'étiquette et le titre */
+.entry-card .entry-badge {
+    display: inline-block;
+}
+
+.entry-card h4 {
+    margin-top: 4px;
+}

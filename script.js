@@ -59,6 +59,22 @@ function themeValueFromGifts(giftCount) {
  * Bibliothèque de dons prédéfinis, proposée dans la pop-up de création.
  * Le joueur peut aussi créer ses propres dons (nom + description libre).
  */
+// Types d'entrées du journal : chaque entrée est étiquetée pour
+// permettre de masquer/afficher les catégories
+const ENTRY_TYPES = {
+    histoire: 'Histoire',
+    jet: 'Jet de dés',
+    oracle: 'Oracle'
+};
+
+// Filtres d'affichage du journal : true = le type est visible
+// (en mémoire uniquement : on garde tout dans la sauvegarde)
+const journalFilters = {
+    histoire: true,
+    jet: true,
+    oracle: true
+};
+
 const GIFT_LIBRARY = [
     { name: 'Pas de loup', description: 'Vous vous déplacez sans bruit, même sur terrain difficile.' },
     { name: 'Œil de lynx', description: 'Vous repérez les détails que d\'autres manquent, de jour comme de nuit.' },
@@ -259,6 +275,23 @@ function normalizeCharacter(raw) {
 }
 
 /**
+ * Vérifie et complète les entrées du journal : chaque entrée doit avoir
+ * un type (histoire, jet ou oracle). Les anciennes entrées (sans type)
+ * deviennent des entrées "Histoire".
+ * @param {Array} entries - Entrées brutes du journal
+ * @returns {Array} Entrées normalisées
+ */
+function normalizeJournalEntries(entries) {
+    return (Array.isArray(entries) ? entries : []).map(entry => ({
+        id: (entry && entry.id) || generateId(),
+        type: (entry && ENTRY_TYPES[entry.type]) ? entry.type : 'histoire',
+        title: (entry && entry.title) || '',
+        content: (entry && entry.content) || '',
+        date: (entry && entry.date) || new Date().toISOString()
+    }));
+}
+
+/**
  * Vérifie et complète les données venant d'une sauvegarde
  * (ou d'un ancien export JSON) pour éviter les erreurs.
  * Accepte aussi l'ANCIEN format (avant la v2) qui contenait directement
@@ -286,7 +319,7 @@ function normalizeData(raw) {
                 oracle: raw.oracle || { lists: [], history: [] },
                 character: raw.character,
                 equipment: Array.isArray(raw.equipment) ? raw.equipment : [],
-                journal: Array.isArray(raw.journal) ? raw.journal : []
+                journal: normalizeJournalEntries(raw.journal)
             }]
         };
     } else {
@@ -312,7 +345,7 @@ function normalizeData(raw) {
                 bonus: (eq && typeof eq.bonus === 'number' && !isNaN(eq.bonus)) ? eq.bonus : 0
             }))
             .filter(eq => eq.name),
-        journal: Array.isArray(g.journal) ? g.journal : []
+        journal: normalizeJournalEntries(g.journal)
     }));
 
     // S'assurer que currentGameId pointe vers une partie existante
@@ -931,6 +964,10 @@ function drawRandom() {
 
     persist();
     renderHistory();
+
+    // Enregistrer le tirage dans le journal (et basculer dessus)
+    addAutoEntry('oracle', 'Tirage d\'Oracle',
+        `« ${list.name} » : ${results.join(', ')}`);
 
     showNotification(`${results.length} résultat(s) tiré(s) de "${list.name}"`);
 }
@@ -1581,6 +1618,7 @@ function rollD20() {
 function rollDice(mode = 'normal') {
     const parts = diceSelection();
     const sum = parts.reduce((total, part) => total + part.value, 0);
+    const formulaText = parts.map(part => part.label).concat(['1d20']).join(' + ');
 
     let d20;
     let diceDetail = '1d20';
@@ -1607,6 +1645,10 @@ function rollDice(mode = 'normal') {
         `Résultat : ${total}${bonusText} — ${diceDetail}`;
 
     showNotification(`Lancer : ${total} !`);
+
+    // Enregistrer le jet dans le journal (et basculer dessus)
+    addAutoEntry('jet', 'Lancer de dés',
+        `${formulaText} → Résultat : ${total}${bonusText} (${diceDetail})`);
 }
 
 // ============================================
@@ -1651,7 +1693,7 @@ function updateCharacterUI() {
 // ============================================
 
 /**
- * Ajoute une nouvelle entrée dans le journal
+ * Ajoute une nouvelle entrée dans le journal (type : Histoire)
  */
 function addJournalEntry() {
     const game = getGame();
@@ -1665,6 +1707,7 @@ function addJournalEntry() {
 
     const newEntry = {
         id: generateId(),
+        type: 'histoire',
         title: title,
         content: content,
         date: new Date().toISOString()
@@ -1684,22 +1727,63 @@ function addJournalEntry() {
 }
 
 /**
- * Affiche les entrées du journal
+ * Ajoute automatiquement une entrée dans le journal (jet de dés ou
+ * tirage d'Oracle), puis bascule sur l'onglet Journal pour la montrer.
+ * @param {string} type - Type d'entrée : 'jet' ou 'oracle'
+ * @param {string} title - Titre de l'entrée
+ * @param {string} content - Contenu de l'entrée
+ */
+function addAutoEntry(type, title, content) {
+    const game = getGame();
+    game.journal.unshift({
+        id: generateId(),
+        type: type,
+        title: title,
+        content: content,
+        date: new Date().toISOString()
+    });
+    persist();
+
+    // Afficher le journal et y aller
+    renderJournalEntries();
+    switchSection('journal');
+}
+
+/**
+ * Met à jour l'état des boutons de filtre du journal
+ * (actif = le type est affiché, inactif = le type est masqué)
+ */
+function renderJournalFilters() {
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.classList.toggle('active', journalFilters[btn.dataset.type] === true);
+    });
+}
+
+/**
+ * Affiche les entrées du journal, en respectant les filtres :
+ * seuls les types cochés comme « visibles » sont affichés.
+ * Chaque entrée porte une étiquette de couleur selon son type.
  */
 function renderJournalEntries() {
     const container = document.getElementById('entries-list');
     container.innerHTML = '';
 
     const journal = getGame().journal;
-    if (journal.length === 0) {
-        container.innerHTML = '<p>Aucune entrée dans le journal. Ajoutez-en une !</p>';
+    const visible = journal.filter(entry => journalFilters[entry.type] !== false);
+
+    if (visible.length === 0) {
+        container.innerHTML = journal.length === 0
+            ? '<p>Aucune entrée dans le journal. Ajoutez-en une, lancez un jet de dés ou un tirage d\'Oracle !</p>'
+            : '<p>Toutes les entrées sont masquées par les filtres.</p>';
         return;
     }
 
-    journal.forEach(entry => {
+    visible.forEach(entry => {
+        const type = ENTRY_TYPES[entry.type] ? entry.type : 'histoire';
         const entryElement = document.createElement('div');
-        entryElement.className = 'entry-card';
+        entryElement.className = `entry-card entry-${type}`;
         entryElement.innerHTML = `
+            <span class="entry-badge entry-badge-${type}">${ENTRY_TYPES[type]}</span>
             <h4>${entry.title}</h4>
             <p>${entry.content}</p>
             <span class="entry-date">${formatDate(entry.date)}</span>
@@ -1823,6 +1907,7 @@ function refreshAllUI() {
     renderJournalEntries();
     renderHistory();
     renderCrossControls();
+    renderJournalFilters();
 }
 
 /**
@@ -1992,6 +2077,11 @@ function setupEventListeners() {
             deleteEquipment(btn.dataset.id);
         } else if (action === 'delete-entry') {
             deleteJournalEntry(btn.dataset.id);
+        } else if (action === 'toggle-filter') {
+            // Masquer/afficher un type d'entrée du journal
+            journalFilters[btn.dataset.type] = !journalFilters[btn.dataset.type];
+            renderJournalFilters();
+            renderJournalEntries();
         } else if (action === 'edit-word-list') {
             editWordList(btn.dataset.id);
         } else if (action === 'delete-word-list') {
